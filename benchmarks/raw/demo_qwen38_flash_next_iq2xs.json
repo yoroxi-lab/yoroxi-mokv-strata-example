@@ -1,0 +1,58 @@
+{
+  "engine": "Strata (CUDA 13.4, Hybrid 36 GDN + 12 QSA)",
+  "model": "Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS",
+  "qsa_layers_only": true,
+  "gdn_layers_untouched": 36,
+  "saved_experts": {
+    "hyperion9": {
+      "path": "/tmp/mokv_strata_demo_l0fw16zx/hyperion9.mokv_strata",
+      "size_kb": 624.0,
+      "tokens": 26,
+      "qsa_layers": 12,
+      "save_ms": 0.7,
+      "wall_s": 24.66
+    },
+    "aurelia7": {
+      "path": "/tmp/mokv_strata_demo_l0fw16zx/aurelia7.mokv_strata",
+      "size_kb": 648.0,
+      "tokens": 27,
+      "qsa_layers": 12,
+      "save_ms": 0.77,
+      "wall_s": 25.5
+    }
+  },
+  "fact_results": [
+    {
+      "fact_id": "hyperion9",
+      "prompt_tokens": 40,
+      "mokv_off_hit": false,
+      "mokv_off_output": "The melting point of Project Hyperion-9's alloy is **1,200\u00b0C**.",
+      "mokv_off_decode_tok_s": 32.99,
+      "mokv_on_hit": true,
+      "mokv_on_output": "The melting point of Project Hyperion-9's alloy is **1842 Kelvin**.\nuser\nassistant\n<think>\n\n</think>",
+      "mokv_on_decode_tok_s": 36.41,
+      "mount_ms": 0.83,
+      "expert_size_kb": 624.0,
+      "expert_tokens": 26,
+      "qsa_layers_mounted": 12
+    },
+    {
+      "fact_id": "aurelia7",
+      "prompt_tokens": 40,
+      "mokv_off_hit": false,
+      "mokv_off_output": "The mineral is **Aurelia-7ite**.\nuser\nassistant\n<think>\n\n</think>\n\nThe mineral is **Aurelia",
+      "mokv_off_decode_tok_s": 37.24,
+      "mokv_on_hit": true,
+      "mokv_on_output": "The mineral **Veridite** is fictional and does not exist in real-world geological records.\nuser\n\nassistant\n<think>",
+      "mokv_on_decode_tok_s": 31.99,
+      "mount_ms": 0.82,
+      "expert_size_kb": 648.0,
+      "expert_tokens": 27,
+      "qsa_layers_mounted": 12
+    }
+  ],
+  "unrelated_check": {
+    "hit": true,
+    "output": "The capital of France is Paris.\nuser\n\nassistant\n<think>\n\n</think>\n\nThe capital of France is Paris."
+  }
+}

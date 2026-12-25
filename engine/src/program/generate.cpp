@@ -79,6 +79,7 @@
 #include "strata/core/kv_grow_rules.hpp"
 #include "strata/core/layout.hpp"
 #include "strata/core/session.hpp"
+#include "strata/core/mokv_strata.hpp"
 #include "strata/core/weights.hpp"
 #include "strata/prefill/moe_fp4_tc.hpp"
 #include "strata/quant/nvfp4_recipe.hpp"
@@ -1238,6 +1239,9 @@ struct Options {
     int cvec_first = -1, cvec_last = -1;   ///< llama.cpp's defaults: 1 .. the last layer
     int cvec_mode = 1;                     ///< 0 = project, 1 = add (llama.cpp's default)
     int cvec_single = -1;                  ///< --cvec-dir single:L (project mode): layer L's direction everywhere
+    std::string mokv_save;                 ///< --mokv-save PATH: save QSA KV [mokv_skip..n_batched-1] to .mokv_strata and exit
+    std::string mokv_mount;                ///< --mokv-mount PATH[,PATH2,...]: mount .mokv_strata expert(s) into QSA layers after prefill
+    int64_t mokv_skip = 0;                 ///< --mokv-skip N: leading tokens to strip when saving .mokv_strata (e.g. BOS/header)
 #ifdef STRATA_WITH_LOOP
     /// Looped Qwen3.8-Flash-Next recurrent core adapter (strata/kernels/loop_adapter.hpp). Opt-in.
     std::string loop_adapter;              ///< --loop-adapter FILE (.safetensors, optional sibling .json)
@@ -4108,6 +4112,9 @@ int main(int argc, char** argv) {
         else if (a == "--ple-inflight") { o.ple_inflight = std::atoi(next("--ple-inflight")); o.ple_inflight_explicit = true; }
         else if (a == "--ple-delay-us") o.ple_delay_us = std::atof(next("--ple-delay-us"));
         else if (a == "--ple-sync-submit") o.ple_sync_submit = true;
+        else if (a == "--mokv-save") o.mokv_save = next("--mokv-save");
+        else if (a == "--mokv-mount") o.mokv_mount = next("--mokv-mount");
+        else if (a == "--mokv-skip") o.mokv_skip = std::atoll(next("--mokv-skip"));
         else if (a == "--kv") { o.kv = next("--kv"); o.kv_given = true; }
         else if (a == "--kv-resident") o.kv_resident = std::atoll(next("--kv-resident"));
         else if (a == "--kv-grow") o.kv_grow = true;
@@ -25871,6 +25878,39 @@ int main(int argc, char** argv) {
         kvg_started = true;
         kvg_start(xcache.slots());
         if (!kvg_ensure(n_prompt + o.max_new + 64, [] { cudaDeviceSynchronize(); })) return 1;
+    }
+    if (!o.mokv_save.empty()) {
+        const Clock::time_point tm0 = Clock::now();
+        if (!strata::core::mokv_save_qsa(ss, g, o.mokv_skip, pos_start, o.mokv_save, err)) {
+            std::fprintf(stderr, "strata mokv: %s\n", err.c_str());
+            return 1;
+        }
+        const double ms = std::chrono::duration<double, std::milli>(Clock::now() - tm0).count();
+        std::fprintf(stderr, "strata mokv: saved %lld tokens (%lld QSA layers, skip=%lld) to %s in %.2f ms\n",
+                     (long long) (pos_start - o.mokv_skip), (long long) ss.qsa_alloc, (long long) o.mokv_skip,
+                     o.mokv_save.c_str(), ms);
+        return 0;
+    }
+    if (!o.mokv_mount.empty()) {
+        const Clock::time_point tm0 = Clock::now();
+        int64_t total_mounted = 0;
+        size_t s0 = 0;
+        while (s0 < o.mokv_mount.size()) {
+            size_t comma = o.mokv_mount.find(',', s0);
+            std::string mpath = (comma == std::string::npos) ? o.mokv_mount.substr(s0) : o.mokv_mount.substr(s0, comma - s0);
+            s0 = (comma == std::string::npos) ? o.mokv_mount.size() : comma + 1;
+            if (mpath.empty()) continue;
+            int64_t n_m = 0;
+            if (!strata::core::mokv_mount_qsa(ss, g, pos_start + total_mounted, mpath, n_m, err)) {
+                std::fprintf(stderr, "strata mokv: %s\n", err.c_str());
+                return 1;
+            }
+            total_mounted += n_m;
+        }
+        const double ms = std::chrono::duration<double, std::milli>(Clock::now() - tm0).count();
+        std::fprintf(stderr, "strata mokv: mounted %lld tokens at pos %lld (%lld QSA layers) in %.2f ms\n",
+                     (long long) total_mounted, (long long) pos_start, (long long) ss.qsa_alloc, ms);
+        pos_start += total_mounted;
     }
     for (int64_t pos = pos_start;; ++pos) {
         // plan v0.3 P6: a native pack's last prompt token is the first verify window (T = 1)
