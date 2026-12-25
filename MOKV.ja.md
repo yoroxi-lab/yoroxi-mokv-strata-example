@@ -12,7 +12,9 @@
 
 - **QSA 12 層（25%）だけへの `.mokv_strata` 注入で想起が成立**：残り 36 層の GDN 状態と元のプロンプト `[0..L1-1]` には一切手を触れず、追加プロンプト **`+0` トークン** で外部事実を想起できます。
 - **38 GB 2-bit MoE で 1 ms 未満の超高速セーブ＆マウント**：12 QSA 層への保存・マウントは **`0.70〜0.83 ms`**、サイズも **`624〜648 KB`**（FP16 で `24 KiB/トークン`）と極めて軽量です。
-- **速度低下ゼロ**：単一 16 GB RTX 5060 Ti 上の `Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS` で **`32.0〜36.4 tok/s`** のまま動作します。
+- **Decode 速度**：単一 16 GB RTX 5060 Ti 上の `Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS` で **`32.0〜36.4 tok/s`** で動作（`hyperion9`: `36.41` vs `36.32 tok/s`、`aurelia7`: `31.99` vs `37.24 tok/s` [`-14.1%`]）。
+
+> **最小 PoC の適用範囲**：本フォークは **手動マウント最小 PoC**（合成事実 `N = 2`、CLI で `--mokv-mount` を明示指定、自動ルーター未統合）です。ルーター付きの完全実装は [`yoroxi-mokv`](https://github.com/yoroxi-lab/yoroxi-mokv) または [`yoroxi-mokv-llama-example`](https://github.com/yoroxi-lab/yoroxi-mokv-llama-example) を参照してください。
 
 ---
 
@@ -20,17 +22,19 @@
 
 生 JSON：[`benchmarks/raw/demo_qwen38_flash_next_iq2xs.json`](benchmarks/raw/demo_qwen38_flash_next_iq2xs.json) | 再現スクリプト：[`scripts/demo_mokv_strata.py`](scripts/demo_mokv_strata.py)
 
-| テスト事実 | Prompt tok | `.mokv_strata` サイズ（12 QSA） | マウント時間 | `mokv_off` 出力（素の IQ2_XS） | **`mokv_on` 出力（`+0` tok・12 QSA のみ）** | Decode 速度 |
-|---|---:|---:|---:|---|---|---:|
-| **`hyperion9`** | `40` (`+0`) | `624.0 KB` (26 tok) | **`0.83 ms`** | `"1,200°C"` *（幻覚）* | **`"1842 Kelvin"` (✓)** | **`36.41 tok/s`** |
-| **`aurelia7`** | `40` (`+0`) | `648.0 KB` (27 tok) | **`0.82 ms`** | `"Aurelia-7ite"` *（幻覚）* | **`"Veridite"` (✓)** | **`31.99 tok/s`** |
-| **無関係質問** | `35` | — | `0.00 ms` | `"The capital of France is Paris."` (✓) | — | — |
+| テスト事実 | Prompt tok | `.mokv_strata` サイズ（12 QSA） | マウント時間 | `mokv_off` 出力＆速度（素の IQ2_XS） | **`mokv_on` 出力＆速度（`+0` tok・12 QSA のみ）** |
+|---|---:|---:|---:|---|---|
+| **`hyperion9`** | `40` (`+0`) | `624.0 KB` (26 tok) | **`0.83 ms`** | `"1,200°C"` *（幻覚）* · `36.32 tok/s` | **`"1842 Kelvin"` (✓)** · `36.41 tok/s` |
+| **`aurelia7`** | `40` (`+0`) | `648.0 KB` (27 tok) | **`0.82 ms`** | `"Aurelia-7ite"` *（幻覚）* · `37.24 tok/s` | **`"Veridite"` (✓)**\* · `31.99 tok/s` (`-14.1%`) |
+| **無関係質問** *（未マウント）* | `35` | — | `0.00 ms` | `"The capital of France is Paris."` (✓) | — *（手動マウント PoC・ルーターなし）* |
+
+*\*`aurelia7` 生出力の注記：正答 `Veridite` を正しく想起したあと、チャット停止文字列なしの `--max-new 32` 実行のため末尾にテンプレートトークン（`\nuser\n\nassistant\n<think>`）が継続生成されています（未編集の完全出力は生 JSON を参照）。*
 
 ---
 
 ## 上流 `Strata`（`7f7dda38`）からの変更点
 
-`git diff main..dev` で差分全体を確認できます。変更したエンジンファイルは **たった 2 つ** です：
+`git diff 7f7dda38..HEAD` で差分全体を確認できます。変更したエンジンファイルは **たった 2 つ** です：
 1. [`engine/include/strata/core/mokv_strata.hpp`](engine/include/strata/core/mokv_strata.hpp)：`mokv_save_qsa` / `mokv_mount_qsa`（`YRMKVST1` バイナリ形式、FP16 QSA KV プール読み書き、Strata の `rope_neox_pair` による厳密な直交 NeoX RoPE シフト `R(-skip)` / `R(+L1)`）。
 2. [`engine/src/program/generate.cpp`](engine/src/program/generate.cpp)：Prefill 直後・Decode 直前に `--mokv-save PATH` / `--mokv-skip N` / `--mokv-mount PATH[,PATH2,...]` を挟む約 40 行のフック。
 

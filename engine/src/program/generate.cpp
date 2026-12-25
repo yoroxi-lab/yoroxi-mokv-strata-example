@@ -25892,6 +25892,8 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (!o.mokv_mount.empty()) {
+        // Reserve sufficient elastic QSA KV capacity before mounting larger experts (up to max_context)
+        if (!kvg_ensure(std::min<int64_t>(o.max_context, n_prompt + o.max_new + 2048), [] { cudaDeviceSynchronize(); })) return 1;
         const Clock::time_point tm0 = Clock::now();
         int64_t total_mounted = 0;
         size_t s0 = 0;
@@ -25911,6 +25913,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "strata mokv: mounted %lld tokens at pos %lld (%lld QSA layers) in %.2f ms\n",
                      (long long) total_mounted, (long long) pos_start, (long long) ss.qsa_alloc, ms);
         pos_start += total_mounted;
+        if (!kvg_ensure(pos_start + o.max_new + 64, [] { cudaDeviceSynchronize(); })) return 1;
     }
     for (int64_t pos = pos_start;; ++pos) {
         // plan v0.3 P6: a native pack's last prompt token is the first verify window (T = 1)

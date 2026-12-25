@@ -11,8 +11,9 @@ Usage:
       --strata ./build/strata \
       --pack /path/to/swift-iq2_xs \
       --native /path/to/Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf \
+      --expert-profile /path/to/expert-profile.bin \
       --tokenizer /path/to/swift-iq2_xs/tokenizer \
-      --gpu 1 \
+      --gpu 0 \
       --output benchmarks/raw/demo_qwen38_flash_next_iq2xs.json
 """
 
@@ -137,7 +138,7 @@ def main() -> None:
     ap.add_argument("--native", required=True)
     ap.add_argument("--expert-profile", required=True)
     ap.add_argument("--tokenizer", required=True)
-    ap.add_argument("--gpu", default="1", help="CUDA_VISIBLE_DEVICES value")
+    ap.add_argument("--gpu", default="0", help="CUDA_VISIBLE_DEVICES value")
     ap.add_argument("--max-new", type=int, default=32)
     ap.add_argument("--output", default="")
     args = ap.parse_args()
