@@ -6,29 +6,28 @@
 
 ---
 
-## Key Benefits & Finding (25% Full-Attention Layer-Only MoKV)
+## Why QSA-Only MoKV? (Benefits & Trade-Offs)
 
 `Qwen3.8-Flash-Next` has **48 layers**: **36 GDN (Linear Attention / recurrent) layers (75%)** and **12 QSA (Full Attention) layers (25%)**.
 
 - **Only the 12 QSA layers (25%) need `.mokv_strata` KV injection**: All 36 GDN recurrent layers and the prompt prefix `[0..L1-1]` stay **100% untouched** (`+0` document prompt tokens).
-- **Sub-Millisecond Save & Mount on a 38 GB 2-bit MoE**: Saving/mounting 26–27 tokens across all 12 QSA layers takes **`0.70–0.83 ms`** and uses only **`624–648 KB`** on disk (`24 KiB/token` in FP16).
-- **Decode Speed**: Runs at **`32.0–36.4 tok/s`** on a single 16 GB RTX 5060 Ti with `Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS` (`hyperion9`: `36.41 tok/s` vs `36.32 tok/s` off; `aurelia7`: `31.99 tok/s` vs `37.24 tok/s` off, `-14.1%`).
-
-> **Minimal PoC Scope**: This fork is a minimal **manual-mount PoC** (`N = 2` synthetic facts, `--mokv-mount` passed explicitly on the CLI, no automatic router integrated yet). See [`yoroxi-mokv`](https://github.com/yoroxi-lab/yoroxi-mokv) or [`yoroxi-mokv-llama-example`](https://github.com/yoroxi-lab/yoroxi-mokv-llama-example) for full router-driven retrieval.
+- **Compact & Sub-Millisecond Mount**: Storing only 25% of layers keeps `.mokv_strata` to `24 KiB/token` FP16 (`< 1 ms` mount).
+- **Decode Speed vs. `mokv_off`**: `1.00×` (`+0.2%`) on `hyperion9` and `0.86×` (`-14.1%`) on `aurelia7`.
+- **Trade-Offs / Minimal PoC Scope**: Manual-mount CLI PoC (`N = 2` synthetic facts, no automatic router integrated yet, `--kv fp16` only). See [`yoroxi-mokv`](https://github.com/yoroxi-lab/yoroxi-mokv) or [`yoroxi-mokv-llama-example`](https://github.com/yoroxi-lab/yoroxi-mokv-llama-example) for full router-driven retrieval.
 
 ---
 
-## Live Measured Results (Single Idle RTX 5060 Ti 16 GB, CUDA 13.4)
+## Live Measured Results (MoKV vs. `mokv_off` Baseline)
 
 Raw JSON: [`benchmarks/raw/demo_qwen38_flash_next_iq2xs.json`](benchmarks/raw/demo_qwen38_flash_next_iq2xs.json) | Reproduction script: [`scripts/demo_mokv_strata.py`](scripts/demo_mokv_strata.py)
 
-| Fact | Prompt Tok | `.mokv_strata` Size (12 QSA) | Mount Latency | `mokv_off` Output & Speed (Base IQ2_XS) | **`mokv_on` Output & Speed (`+0` Prompt Tok, 12 QSA Only)** |
-|---|---:|---:|---:|---|---|
-| **`hyperion9`** | `40` (`+0`) | `624.0 KB` (26 tok) | **`0.83 ms`** | `"1,200°C"` *(hallucinated)* · `36.32 tok/s` | **`"1842 Kelvin"` (✓)** · `36.41 tok/s` |
-| **`aurelia7`** | `40` (`+0`) | `648.0 KB` (27 tok) | **`0.82 ms`** | `"Aurelia-7ite"` *(hallucinated)* · `37.24 tok/s` | **`"Veridite"` (✓)**\* · `31.99 tok/s` (`-14.1%`) |
-| **Unrelated** *(no mount)* | `35` | — | `0.00 ms` | `"The capital of France is Paris."` (✓) | — *(manual-mount PoC; no router)* |
+| Fact | Prompt Tok | `.mokv_strata` (12 QSA) | `mokv_off` Output (Base IQ2_XS) | **`mokv_on` Output (`+0` Prompt Tok, 12 QSA Only)** | Decode Speed vs. `mokv_off` |
+|---|---:|---:|---|---|---:|
+| **`hyperion9`** | `40` (`+0`) | `624.0 KB` (26 tok) | `"1,200°C"` *(hallucinated)* | **`"1842 Kelvin"` (✓)** | **`1.00×`** (`+0.2%`) |
+| **`aurelia7`** | `40` (`+0`) | `648.0 KB` (27 tok) | `"Aurelia-7ite"` *(hallucinated)* | **`"Veridite"` (✓)**\* | `0.86×` (`-14.1%`) |
+| **Unrelated** *(no mount)* | `35` | — | `"The capital of France is Paris."` (✓) | — *(manual-mount PoC; no router)* | — |
 
-*\*Note on `aurelia7` raw output: the model correctly recalls `Veridite`, but under `--max-new 32` without a chat stop-string it continues emitting trailing template tokens (`\nuser\n\nassistant\n<think>`) — see the raw JSON for the exact unedited string.*
+*\*Measured on a single idle RTX 5060 Ti 16 GB (CUDA 13.4; see raw JSON for absolute `tok/s` and `< 1 ms` mount timings). On `aurelia7`, the model correctly recalls `Veridite`, then continues emitting trailing template tokens (`\nuser\n\nassistant\n<think>`) under `--max-new 32` without a chat stop-string.*
 
 ---
 
