@@ -61,6 +61,10 @@ python scripts/demo_mokv_strata.py \
 
 *注記：現在のプロトタイプは `--kv fp16` 常駐 QSA KV（`kv_mode == 0`）および単発 CLI フラグ（`--mokv-save` / `--mokv-mount`）に対応しています。INT8/K8V4 KV プールや常駐 `--serve` への拡張は今後の課題です。*
 
+## 謝辞・フォークに関する注記
+
+本リポジトリは、**[`Niko1221/Strata`](https://github.com/Niko1221/Strata)**（上流コミット [`7f7dda38`](https://github.com/Niko1221/Strata/commit/7f7dda380ce302f21439c5ad7f94d854f6048afd)）をベースに、QSA 層での Split-KV MoKV 実証用の最小パッチ（エンジン 2 ファイル差分）を当てた **非公式の実験フォーク版** です。オリジナルの Strata エンジンを開発・公開されている **Niko1221 氏** およびコントリビューターの皆様に深く感謝いたします。公式エンジン・デスクトップアプリ・最新版については [上流 `Niko1221/Strata` リポジトリ](https://github.com/Niko1221/Strata) をご参照ください。
+
 ## ライセンス
 
 MIT License — 上流 [`Niko1221/Strata`](https://github.com/Niko1221/Strata) の [`LICENSE`](LICENSE) を継承します。

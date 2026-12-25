@@ -1,5 +1,5 @@
-> **MoKV Integration Fork (`yoroxi-mokv-strata-example`)**: This repository is a fork of [`Niko1221/Strata`](https://github.com/Niko1221/Strata) (`7f7dda38`) adding native Split-KV **MoKV** support on QSA full-attention layers (`Qwen3.8-Flash-Next` IQ2_XS: `0.82 ms` mount, `32–36 tok/s`, `+0` prompt tokens).  
-> **See [`MOKV.md`](MOKV.md) (English) / [`MOKV.ja.md`](MOKV.ja.md) (日本語) for MoKV usage, diff summary, and live benchmark results.**
+> **Unofficial Patched Fork (`yoroxi-mokv-strata-example`)**: This repository is an **experimental patched fork** of [`Niko1221/Strata`](https://github.com/Niko1221/Strata) (upstream commit `7f7dda38`) with a minimal 2-file engine patch demonstrating native Split-KV **MoKV** on QSA full-attention layers. All credit for the original Strata engine goes to [`Niko1221`](https://github.com/Niko1221/Strata) and its contributors — for the official Strata releases, please visit [`https://github.com/Niko1221/Strata`](https://github.com/Niko1221/Strata).  
+> **See [`MOKV.md`](MOKV.md) (English) / [`MOKV.ja.md`](MOKV.ja.md) (日本語) for MoKV usage, exact diff (`git diff 7f7dda38..HEAD`), and live benchmark results.**
 
 <p align="center">
   <picture>

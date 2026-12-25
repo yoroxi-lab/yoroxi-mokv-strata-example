@@ -61,6 +61,10 @@ python scripts/demo_mokv_strata.py \
 
 *Scope note: The current prototype requires `--kv fp16` resident QSA KV (`kv_mode == 0`) and single-turn `--mokv-save` / `--mokv-mount` CLI flags. Extending to INT8/K8V4 QSA pools and resident `--serve` routing is straightforward follow-up work.*
 
+## Acknowledgments & Fork Notice
+
+This repository is an **unofficial experimental fork** of **[`Niko1221/Strata`](https://github.com/Niko1221/Strata)** (based on upstream commit [`7f7dda38`](https://github.com/Niko1221/Strata/commit/7f7dda380ce302f21439c5ad7f94d854f6048afd)), applying a minimal 2-file engine patch solely to demonstrate Split-KV MoKV on QSA layers. We deeply thank **Niko1221** and all Strata contributors for creating and open-sourcing Strata. For the official engine, desktop app, and latest releases, please visit the [upstream `Niko1221/Strata` repository](https://github.com/Niko1221/Strata).
+
 ## License
 
 MIT License — inherits upstream [`LICENSE`](LICENSE) from [`Niko1221/Strata`](https://github.com/Niko1221/Strata).
